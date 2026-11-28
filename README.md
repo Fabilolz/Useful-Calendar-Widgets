@@ -36,7 +36,7 @@ Rendered with the app's Android widget layouts using sample events and simulated
 
 ## Install
 
-Download the APK from [Release 1.1](../../releases/tag/v1.1). The APK is signed with the project's distribution key and supports Android 7.0 and later. After installing, open the app, grant calendar access, and add a widget from the Widgets tab or your launcher.
+Download the APK from [Release 1.1.1](../../releases/tag/v1.1.1). The APK is signed with the project's distribution key and supports Android 7.0 and later. After installing, open the app, grant calendar access, and add a widget from the Widgets tab or your launcher.
 
 If you installed the earlier debug-signed build, uninstall it before installing this APK. Android requires the same signing certificate for in-place updates. You may need to add your widgets and configure them again.
 
