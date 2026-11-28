@@ -143,4 +143,6 @@
     <string name="weather_cancel">Annulla</string>
     <string name="widget_customize">PERSONALIZZA</string>
     <string name="calendars_synced">SINCRONIZZATI · %1$d</string>
+    <string name="widget_weather_search">meteo</string>
+    <string name="refresh_calendars">Sincronizza calendari e aggiorna widget</string>
 </resources>

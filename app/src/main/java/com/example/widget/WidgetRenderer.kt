@@ -1,12 +1,17 @@
 package com.example.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.net.Uri
 import android.content.Context
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.example.R
 import com.example.data.WeatherRepository
+import com.example.data.calendarDateIntent
+import com.example.data.calendarEventIntent
 import com.example.model.CalendarEvent
 import com.example.model.WidgetCustomization
 import com.example.model.WidgetType
@@ -98,7 +103,7 @@ object WidgetRenderer {
 
         val locale = Locale.getDefault()
         val dayName = SimpleDateFormat("EEEE", locale).format(day.time).uppercase(locale)
-        val daySubtext = SimpleDateFormat("MMMM", locale).format(day.time)
+        val daySubtext = monthName(day, locale)
         val dayNumber = day.get(Calendar.DAY_OF_MONTH).toString()
 
         views.setTextViewText(R.id.widget_day_name, dayName)
@@ -115,6 +120,12 @@ object WidgetRenderer {
         views.setTextColor(R.id.widget_day_subtext, palette.onBgVariant)
         views.setTextViewTextSize(R.id.widget_day_subtext, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(16f))
 
+        val dateClick = agendaAction(context, calendarDateIntent(day.timeInMillis))
+        views.setOnClickPendingIntent(R.id.widget_day_number, dateClick)
+        views.setOnClickPendingIntent(R.id.widget_compact_date, dateClick)
+        val weatherClick = weatherAction(context)
+        views.setOnClickPendingIntent(R.id.widget_header_weather, weatherClick)
+        views.setOnClickPendingIntent(R.id.widget_empty_weather_symbol, weatherClick)
         val candidates = if (customization.hidePastEvents) {
             events.filter { it.isUpcomingOrCurrent() }
         } else {
@@ -132,8 +143,9 @@ object WidgetRenderer {
         }
 
         val activeEvents = candidates.take(3)
+        val singleEvent = candidates.size == 1
 
-        if (candidates.isNotEmpty()) bindInlineWeather(context, views, palette, metrics)
+        if (candidates.isNotEmpty()) bindInlineWeather(context, views, palette, metrics, temperatureSize = 24f)
 
         if (activeEvents.isEmpty() && !WeatherRepository.showInWidgets(context)) {
             views.setViewVisibility(R.id.widget_empty_container, View.GONE)
@@ -178,7 +190,7 @@ object WidgetRenderer {
             if (compactWeather && high != null && low != null) {
                 views.setTextViewText(R.id.widget_weather_summary, context.getString(R.string.widget_weather_summary, high, low))
                 views.setTextColor(R.id.widget_weather_summary, palette.onBgVariant)
-                views.setTextViewTextSize(R.id.widget_weather_summary, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(12f))
+                views.setTextViewTextSize(R.id.widget_weather_summary, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(13f))
             }
             if (!compactWeather && high != null && low != null) {
                 views.setTextViewText(R.id.widget_weather_low, "${low}°")
@@ -208,8 +220,7 @@ object WidgetRenderer {
             views.setContentDescription(R.id.widget_empty_container, context.getString(R.string.no_events_day) + ". " + context.getString(conditionId) + if (weather.isAvailable) ", ${weather.tempC}°" else "")
 
             views.setOnClickPendingIntent(
-                R.id.widget_empty_container,
-                WidgetHelper.getLaunchAppPendingIntent(context, "agenda")
+                R.id.widget_empty_container, weatherClick
             )
 
             views.setViewVisibility(R.id.widget_event_1, View.GONE)
@@ -227,7 +238,7 @@ object WidgetRenderer {
             views.setViewVisibility(R.id.widget_event_1, View.VISIBLE)
             views.setOnClickPendingIntent(
                 R.id.widget_event_1,
-                WidgetHelper.getLaunchAppPendingIntent(context, "agenda", ev1.id, ev1.startMillis)
+                eventAction(context, ev1)
             )
             views.setInt(R.id.widget_event_1_card_bg, "setColorFilter", eventSurface(palette, ev1))
             views.setInt(R.id.widget_event_1_bar, "setColorFilter", WidgetPalette.ensureContrast(ev1.calendarColor, palette.bgRgb, 3.0))
@@ -240,7 +251,7 @@ object WidgetRenderer {
             views.setTextColor(R.id.widget_event_1_time, WidgetPalette.ensureContrast(ev1.calendarColor, eventSurface(palette, ev1), 4.5))
             views.setTextViewTextSize(R.id.widget_event_1_time, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(WidgetTokens.TEXT_BODY))
 
-            if (customization.showLocation && !ev1.location.isNullOrBlank()) {
+            if ((singleEvent || customization.showLocation) && !ev1.location.isNullOrBlank()) {
                 views.setViewVisibility(R.id.widget_event_1_location, View.VISIBLE)
                 views.setTextViewText(R.id.widget_event_1_location, ev1.location)
                 views.setTextColor(R.id.widget_event_1_location, palette.onBgVariant)
@@ -258,7 +269,7 @@ object WidgetRenderer {
             views.setViewVisibility(R.id.widget_event_2, View.VISIBLE)
             views.setOnClickPendingIntent(
                 R.id.widget_event_2,
-                WidgetHelper.getLaunchAppPendingIntent(context, "agenda", ev2.id, ev2.startMillis)
+                eventAction(context, ev2)
             )
             views.setInt(R.id.widget_event_2_card_bg, "setColorFilter", eventSurface(palette, ev2))
             views.setInt(R.id.widget_event_2_bar, "setColorFilter", WidgetPalette.ensureContrast(ev2.calendarColor, palette.bgRgb, 3.0))
@@ -289,7 +300,7 @@ object WidgetRenderer {
             views.setViewVisibility(R.id.widget_event_3, View.VISIBLE)
             views.setOnClickPendingIntent(
                 R.id.widget_event_3,
-                WidgetHelper.getLaunchAppPendingIntent(context, "agenda", ev3.id, ev3.startMillis)
+                eventAction(context, ev3)
             )
             views.setInt(R.id.widget_event_3_card_bg, "setColorFilter", eventSurface(palette, ev3))
             views.setInt(R.id.widget_event_3_bar, "setColorFilter", WidgetPalette.ensureContrast(ev3.calendarColor, palette.bgRgb, 3.0))
@@ -318,6 +329,24 @@ object WidgetRenderer {
     }
 
     // --- 2. EXPRESS UP NEXT (GLANCE) ---
+    private fun monthName(day: Calendar, locale: Locale): String =
+        SimpleDateFormat("MMMM", locale).format(day.time).replaceFirstChar { it.titlecase(locale) }
+
+    private fun eventAction(context: Context, event: CalendarEvent): PendingIntent =
+        agendaAction(context, calendarEventIntent(event.id, event.startMillis), event.startMillis.hashCode())
+
+    private fun weatherAction(context: Context): PendingIntent {
+        val weatherQuery = listOfNotNull(
+            context.getString(R.string.widget_weather_search),
+            WeatherRepository.searchLocation(context)
+        ).joinToString(" ")
+        val weatherUrl = Uri.parse("https://www.google.com/search").buildUpon()
+            .appendQueryParameter("q", weatherQuery).build()
+        return agendaAction(context, Intent(Intent.ACTION_VIEW, weatherUrl))
+    }
+
+    private fun agendaAction(context: Context, intent: Intent, requestCode: Int = 0): PendingIntent =
+        PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun weatherIconResource(condition: String): Int = when (condition) {
         "Sereno" -> R.drawable.weather_sun_outline
         "Pioggia", "Rovesci" -> R.drawable.weather_rain_outline
@@ -326,7 +355,7 @@ object WidgetRenderer {
         "Nebbia" -> R.drawable.weather_fog_outline
         else -> R.drawable.weather_cloud_outline
     }
-    private fun bindInlineWeather(context: Context, views: RemoteViews, palette: WidgetPalette, metrics: WidgetMetrics) {
+    private fun bindInlineWeather(context: Context, views: RemoteViews, palette: WidgetPalette, metrics: WidgetMetrics, temperatureSize: Float = 22f) {
         if (!WeatherRepository.showInWidgets(context)) return
         val weather = WeatherRepository.getWeather(context)
         val icon = weatherIconResource(weather.condition)
@@ -334,8 +363,13 @@ object WidgetRenderer {
         views.setViewVisibility(R.id.widget_header_weather_icon, if (weather.isAvailable) View.VISIBLE else View.GONE)
         views.setImageViewResource(R.id.widget_header_weather_icon, icon)
         views.setTextViewText(R.id.widget_header_weather_temp, if (weather.isAvailable) "${weather.tempC}°" else "—")
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val iconSize = if (temperatureSize > 22f) 24f else 22f
+            views.setViewLayoutWidth(R.id.widget_header_weather_icon, iconSize, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutHeight(R.id.widget_header_weather_icon, iconSize, TypedValue.COMPLEX_UNIT_DIP)
+        }
         views.setTextColor(R.id.widget_header_weather_temp, palette.onBg)
-        views.setTextViewTextSize(R.id.widget_header_weather_temp, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(22f))
+        views.setTextViewTextSize(R.id.widget_header_weather_temp, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(temperatureSize))
         views.setContentDescription(R.id.widget_header_weather, if (weather.isAvailable) "${weather.condition}, ${weather.tempC}°" else context.getString(R.string.weather_unknown))
     }
 
@@ -361,7 +395,12 @@ object WidgetRenderer {
             metrics.box.widthDp >= 300f && metrics.box.heightDp <= 110f
         }
         views.setViewVisibility(R.id.widget_header_weather, View.GONE)
-        if (wideSingleRow) bindInlineWeather(context, views, palette, metrics)
+        if (wideSingleRow) {
+            bindInlineWeather(context, views, palette, metrics)
+            views.setOnClickPendingIntent(R.id.widget_header_weather, weatherAction(context))
+        }
+        views.setOnClickPendingIntent(R.id.widget_glance_date_bubble,
+            agendaAction(context, calendarDateIntent(day.timeInMillis)))
         val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context)
         views.setOnClickPendingIntent(R.id.widget_glance_root, pendingIntent)
 
@@ -413,7 +452,7 @@ object WidgetRenderer {
 
         views.setOnClickPendingIntent(
             R.id.widget_glance_root,
-            WidgetHelper.getLaunchAppPendingIntent(context, "agenda", currentOrNext.id, currentOrNext.startMillis)
+            eventAction(context, currentOrNext)
         )
 
         val isHappening = currentOrNext.isHappeningNow(now)
@@ -492,6 +531,7 @@ object WidgetRenderer {
             metrics.responsiveTextDp(WidgetTokens.TEXT_LABEL)
         }
         val monthYearTitle = SimpleDateFormat("MMMM yyyy", locale).format(day.time).uppercase(locale)
+        views.setOnClickPendingIntent(R.id.widget_week_title, agendaAction(context, calendarDateIntent(System.currentTimeMillis())))
         views.setTextViewText(R.id.widget_week_title, monthYearTitle)
         views.setTextColor(R.id.widget_week_title, palette.accentText)
         views.setTextViewTextSize(R.id.widget_week_title, TypedValue.COMPLEX_UNIT_DIP, weekHeaderTextSize)
@@ -623,31 +663,16 @@ object WidgetRenderer {
             if (event != null) {
                 if (canSetHeight) views.setViewLayoutHeight(card, cardHeight, TypedValue.COMPLEX_UNIT_DIP)
                 bindEvent(views, index, event)
-                views.setOnClickPendingIntent(card, WidgetHelper.getLaunchAppPendingIntent(context, "agenda", event.id, event.startMillis))
+                views.setOnClickPendingIntent(card, eventAction(context, event))
             }
         }
 
         if (android.os.Build.VERSION.SDK_INT >= 31 && scrollable) {
-            val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
-            eventsToShow.forEachIndexed { index, event ->
-                val row = RemoteViews(context.packageName, R.layout.widget_week_scroll_row)
+            bindEventList(context, views, R.id.widget_week_events_list, appWidgetId,
+                eventsToShow, R.layout.widget_week_scroll_row, cards[0]) { row, event ->
                 row.setViewLayoutHeight(cards[0], cardHeight, TypedValue.COMPLEX_UNIT_DIP)
                 bindEvent(row, 0, event)
-                val fillIn = android.content.Intent().apply {
-                    putExtra("target_tab", "agenda")
-                    putExtra("event_id", event.id)
-                    putExtra("start_millis", event.startMillis)
-                }
-                row.setOnClickFillInIntent(cards[0], fillIn)
-                items.addItem(index.toLong(), row)
             }
-            val launch = android.content.Intent(context, com.example.MainActivity::class.java).apply {
-                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val template = android.app.PendingIntent.getActivity(context, appWidgetId, launch,
-                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
-            views.setPendingIntentTemplate(R.id.widget_week_events_list, template)
-            views.setRemoteAdapter(R.id.widget_week_events_list, items.build())
             views.setViewVisibility(R.id.widget_week_events_list, if (eventsToShow.isEmpty()) View.GONE else View.VISIBLE)
         }
         val displayed = eventsToShow.size
@@ -657,6 +682,34 @@ object WidgetRenderer {
         return views
     }
 
+    @androidx.annotation.RequiresApi(31)
+    private fun bindEventList(
+        context: Context,
+        views: RemoteViews,
+        listId: Int,
+        appWidgetId: Int,
+        events: List<CalendarEvent>,
+        rowLayout: Int,
+        rowId: Int,
+        bind: (RemoteViews, CalendarEvent) -> Unit
+    ) {
+        val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
+        events.forEachIndexed { index, event ->
+            val row = RemoteViews(context.packageName, rowLayout)
+            bind(row, event)
+            row.setOnClickFillInIntent(rowId, Intent().apply {
+                putExtra("event_id", event.id)
+                putExtra("start_millis", event.startMillis)
+            })
+            items.addItem(index.toLong(), row)
+        }
+        val launch = Intent(context, WidgetEventActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val template = PendingIntent.getActivity(context, appWidgetId, launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+        views.setPendingIntentTemplate(listId, template)
+        views.setRemoteAdapter(listId, items.build())
+    }
     // --- 4. EXPRESS MONTH & AGENDA ---
     private fun buildMonth(
         context: Context,
@@ -679,6 +732,7 @@ object WidgetRenderer {
         val locale = Locale.getDefault()
         val monthYear = SimpleDateFormat("MMMM yyyy", locale).format(day.time).uppercase(locale)
 
+        views.setOnClickPendingIntent(R.id.widget_month_title, agendaAction(context, calendarDateIntent(System.currentTimeMillis())))
         views.setTextViewText(R.id.widget_month_title, monthYear)
         views.setTextColor(R.id.widget_month_title, palette.accentText)
         views.setTextViewTextSize(R.id.widget_month_title, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(WidgetTokens.TEXT_LABEL))
@@ -838,31 +892,46 @@ object WidgetRenderer {
         val capacity = ((metrics.box.heightDp - calendarHeight) / 27f).toInt().coerceIn(0, cards.size)
         val visible = if (hasPermission && !compactMonth) activeEvents.take(if (expandedMonth) expandedCapacity else capacity) else emptyList()
 
-        views.setViewVisibility(R.id.widget_month_events_container, if (visible.isEmpty()) View.GONE else View.VISIBLE)
+        val scrollable = expandedMonth && appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
+            visible.isNotEmpty() && activeEvents.size > visible.size
+        views.setViewVisibility(R.id.widget_month_events_list, if (scrollable) View.VISIBLE else View.GONE)
+        if (scrollable) views.setViewVisibility(R.id.widget_month_expanded_spacer, View.GONE)
+        views.setViewVisibility(R.id.widget_month_events_container, if (visible.isEmpty() || scrollable) View.GONE else View.VISIBLE)
         views.setViewVisibility(R.id.widget_month_empty_text, if (!compactMonth && visible.isEmpty()) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.widget_month_empty_text, context.getString(
             if (hasPermission) R.string.no_events_day else R.string.permission_required_widget))
         views.setTextColor(R.id.widget_month_empty_text, palette.onBgVariant)
-        for (index in cards.indices) {
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                views.setViewLayoutHeight(cards[index], if (expandedMonth) eventCardHeight else 24f, TypedValue.COMPLEX_UNIT_DIP)
-            }
-            val event = visible.getOrNull(index)
-            views.setViewVisibility(cards[index], if (event != null) View.VISIBLE else View.GONE)
-            if (event != null) {
-                views.setOnClickPendingIntent(cards[index], WidgetHelper.getLaunchAppPendingIntent(context, "agenda", event.id, event.startMillis))
-                views.setInt(backgrounds[index], "setColorFilter", eventSurface(palette, event))
-                views.setInt(dots[index], "setColorFilter", WidgetPalette.ensureContrast(event.calendarColor, palette.bgRgb, 3.0))
-                views.setTextViewText(teasers[index], event.title)
-                views.setTextViewText(hours[index], event.formatTimeRange(context))
-                views.setTextColor(hours[index], palette.onCard)
-                views.setTextViewTextSize(hours[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(10f), 12f))
-                views.setTextColor(teasers[index], palette.onCard)
-                views.setTextViewTextSize(teasers[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(WidgetTokens.TEXT_BODY), 14f))
-            }
+
+        fun bindEvent(row: RemoteViews, index: Int, event: CalendarEvent) {
+            row.setInt(backgrounds[index], "setColorFilter", eventSurface(palette, event))
+            row.setInt(dots[index], "setColorFilter", WidgetPalette.ensureContrast(event.calendarColor, palette.bgRgb, 3.0))
+            row.setTextViewText(teasers[index], event.title)
+            row.setTextViewText(hours[index], event.formatTimeRange(context))
+            row.setTextColor(hours[index], palette.onCard)
+            row.setTextViewTextSize(hours[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(10f), 12f))
+            row.setTextColor(teasers[index], palette.onCard)
+            row.setTextViewTextSize(teasers[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(WidgetTokens.TEXT_BODY), 14f))
         }
 
-
+        if (android.os.Build.VERSION.SDK_INT >= 31 && scrollable) {
+            bindEventList(context, views, R.id.widget_month_events_list, appWidgetId,
+                activeEvents, R.layout.widget_month_event_row, cards[0]) { row, event ->
+                row.setViewLayoutHeight(cards[0], eventCardHeight, TypedValue.COMPLEX_UNIT_DIP)
+                bindEvent(row, 0, event)
+            }
+        } else {
+            cards.forEachIndexed { index, card ->
+                val event = visible.getOrNull(index)
+                views.setViewVisibility(card, if (event != null) View.VISIBLE else View.GONE)
+                if (event != null) {
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        views.setViewLayoutHeight(card, eventCardHeight, TypedValue.COMPLEX_UNIT_DIP)
+                    }
+                    views.setOnClickPendingIntent(card, eventAction(context, event))
+                    bindEvent(views, index, event)
+                }
+            }
+        }
         return views
     }
 
@@ -886,7 +955,7 @@ object WidgetRenderer {
         val locale = Locale.getDefault()
         views.setTextViewText(R.id.widget_split_header, SimpleDateFormat("EEEE", locale).format(day.time).uppercase(locale))
         views.setTextViewText(R.id.widget_split_day, SimpleDateFormat("d", locale).format(day.time))
-        views.setTextViewText(R.id.widget_split_month, SimpleDateFormat("MMMM", locale).format(day.time))
+        views.setTextViewText(R.id.widget_split_month, monthName(day, locale))
         views.setTextColor(R.id.widget_split_header, palette.accentText)
         views.setTextColor(R.id.widget_split_day, palette.onBg)
         views.setTextColor(R.id.widget_split_month, palette.onBgVariant)
@@ -894,21 +963,12 @@ object WidgetRenderer {
         views.setTextViewTextSize(R.id.widget_split_day, TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(36f), 42f, metrics.box.heightDp * .23f))
         views.setTextViewTextSize(R.id.widget_split_month, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(14f))
 
-        val showWeather = WeatherRepository.showInWidgets(context)
-        views.setViewVisibility(R.id.widget_split_weather_icon, View.GONE)
-        views.setViewVisibility(R.id.widget_split_weather_temp, if (showWeather) View.VISIBLE else View.GONE)
-        if (showWeather) {
-            val weather = WeatherRepository.getWeather(context)
-            views.setViewVisibility(R.id.widget_split_weather_icon, if (weather.isAvailable) View.VISIBLE else View.GONE)
-            if (weather.isAvailable) {
-                val icon = weatherIconResource(weather.condition)
-                views.setImageViewResource(R.id.widget_split_weather_icon, icon)
-            }
-            views.setTextViewText(R.id.widget_split_weather_temp, if (weather.isAvailable) "${weather.tempC}°" else "—")
-            views.setTextColor(R.id.widget_split_weather_temp, palette.onBg)
-            views.setTextViewTextSize(R.id.widget_split_weather_temp, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(20f))
+        views.setOnClickPendingIntent(R.id.widget_split_day, agendaAction(context, calendarDateIntent(day.timeInMillis)))
+        views.setViewVisibility(R.id.widget_header_weather, View.GONE)
+        if (WeatherRepository.showInWidgets(context)) {
+            bindInlineWeather(context, views, palette, metrics, temperatureSize = 24f)
+            views.setOnClickPendingIntent(R.id.widget_header_weather, weatherAction(context))
         }
-
         val noon = (day.clone() as Calendar).apply {
             set(Calendar.HOUR_OF_DAY, 12)
             set(Calendar.MINUTE, 0)
@@ -930,7 +990,7 @@ object WidgetRenderer {
         val periods = eligible.sortedBy { it.startMillis }.partition { it.startMillis < noon }
         val extraContainers = intArrayOf(R.id.widget_split_morning_extra, R.id.widget_split_afternoon_extra)
         // Reserve the date, section label, first card, and outer padding before adding complete rows.
-        val extraCapacity = ((metrics.box.heightDp - 2 * metrics.agendaInsetDp - 149f) / 54f).toInt().coerceIn(0, 6)
+        val extraCapacity = ((metrics.box.heightDp - 2 * metrics.agendaInsetDp - 158f) / 60f).toInt().coerceIn(0, 6)
         listOf(periods.first, periods.second).forEachIndexed { index, period ->
             val event = period.firstOrNull()
             val surface = if (event != null) eventSurface(palette, event) else palette.card
@@ -938,16 +998,16 @@ object WidgetRenderer {
             views.setInt(backgrounds[index], "setColorFilter", surface)
             views.setInt(bars[index], "setColorFilter", accent)
             views.setTextColor(labels[index], palette.onBgVariant)
-            views.setTextViewTextSize(labels[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(9f), 12f))
+            views.setTextViewTextSize(labels[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(11f), 14f))
             views.setTextViewText(titles[index], event?.title ?: context.getString(
                 if (hasPermission) emptyMessages[index] else R.string.permission_required_widget))
             views.setTextColor(titles[index], if (event == null) palette.onBgVariant else palette.onCard)
-            views.setTextViewTextSize(titles[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(13f), 16f))
+            views.setTextViewTextSize(titles[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(14.5f), 17f))
             val location = if (event != null && customization.showLocation && !event.location.isNullOrBlank()) " · ${event.location}" else ""
             views.setTextViewText(times[index], event?.formatTimeRange(context).orEmpty() + location)
             views.setTextColor(times[index], accent)
-            views.setTextViewTextSize(times[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(11f), 13f))
-            views.setOnClickPendingIntent(cards[index], WidgetHelper.getLaunchAppPendingIntent(context, "agenda", event?.id, event?.startMillis))
+            views.setTextViewTextSize(times[index], TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(12f), 14f))
+            views.setOnClickPendingIntent(cards[index], event?.let { eventAction(context, it) } ?: WidgetHelper.getLaunchAppPendingIntent(context, "agenda"))
 
             val container = extraContainers[index]
             val extraEvents = period.drop(1).take(extraCapacity)
@@ -957,17 +1017,21 @@ object WidgetRenderer {
                 val extraSurface = eventSurface(palette, extra)
                 val extraAccent = WidgetPalette.ensureContrast(extra.calendarColor, extraSurface, 4.5)
                 val row = RemoteViews(context.packageName, R.layout.widget_event_row)
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    row.setViewLayoutHeight(R.id.event_row_root, 54f, TypedValue.COMPLEX_UNIT_DIP)
+                    row.setViewLayoutHeight(R.id.event_accent_bar, 33f, TypedValue.COMPLEX_UNIT_DIP)
+                }
                 row.setInt(R.id.event_card_bg, "setColorFilter", extraSurface)
                 row.setInt(R.id.event_accent_bar, "setColorFilter", extraAccent)
                 row.setTextViewText(R.id.event_title, extra.title)
                 row.setTextColor(R.id.event_title, palette.onCard)
-                row.setTextViewTextSize(R.id.event_title, TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(13f), 16f))
+                row.setTextViewTextSize(R.id.event_title, TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(14.5f), 17f))
                 val extraLocation = if (customization.showLocation && !extra.location.isNullOrBlank()) " · ${extra.location}" else ""
                 row.setTextViewText(R.id.event_subtitle, extra.formatTimeRange(context) + extraLocation)
                 row.setTextColor(R.id.event_subtitle, extraAccent)
-                row.setTextViewTextSize(R.id.event_subtitle, TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(11f), 13f))
+                row.setTextViewTextSize(R.id.event_subtitle, TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(12f), 14f))
                 row.setOnClickPendingIntent(R.id.event_row_root,
-                    WidgetHelper.getLaunchAppPendingIntent(context, "agenda", extra.id, extra.startMillis))
+                    eventAction(context, extra))
                 views.addView(container, row)
             }
         }

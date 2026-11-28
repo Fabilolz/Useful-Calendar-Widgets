@@ -417,30 +417,28 @@ class CalendarRepository {
     }
 
     fun openCalendarAtDate(context: Context, timeMillis: Long) {
-        val builder = CalendarContract.CONTENT_URI.buildUpon()
-        builder.appendPath("time")
-        ContentUris.appendId(builder, timeMillis)
-        val intent = Intent(Intent.ACTION_VIEW).setData(builder.build()).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
         try {
-            context.startActivity(intent)
+            context.startActivity(calendarDateIntent(timeMillis))
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     fun openCalendarEvent(context: Context, eventId: Long, startMillis: Long) {
-        val uri = ContentUris.withAppendedId(Events.CONTENT_URI, eventId)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = uri
-            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
         try {
-            context.startActivity(intent)
+            context.startActivity(calendarEventIntent(eventId, startMillis))
         } catch (e: Exception) {
             openCalendarAtDate(context, startMillis)
         }
     }
 }
+
+internal fun calendarDateIntent(timeMillis: Long): Intent {
+    val uri = ContentUris.appendId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time"), timeMillis).build()
+    return Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
+
+internal fun calendarEventIntent(eventId: Long, startMillis: Long): Intent =
+    Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(Events.CONTENT_URI, eventId))
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

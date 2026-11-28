@@ -81,16 +81,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun requestCalendarSync() {
         val context = getApplication<Application>()
         if (!repository.hasCalendarPermission(context)) return
-        repository.getCalendars(context).filter { it.accountType == "com.google" }
-            .map { android.accounts.Account(it.accountName, it.accountType) }.distinct().forEach { account ->
-                val extras = android.os.Bundle().apply {
-                    putBoolean(android.content.ContentResolver.SYNC_EXTRAS_MANUAL, true)
-                    putBoolean(android.content.ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+        viewModelScope.launch {
+            val calendars = repository.getCalendars(context)
+            val authority = android.provider.CalendarContract.AUTHORITY
+            val syncTypes = android.content.ContentResolver.getSyncAdapterTypes()
+                .filter { it.authority == authority }.map { it.accountType }.toSet()
+            calendars.filter { it.accountType in syncTypes && it.accountName.isNotBlank() }
+                .map { android.accounts.Account(it.accountName, it.accountType) }.distinct().forEach { account ->
+                    val extras = android.os.Bundle().apply {
+                        putBoolean(android.content.ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                        putBoolean(android.content.ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+                    }
+                    try {
+                        android.content.ContentResolver.requestSync(account, authority, extras)
+                    } catch (error: SecurityException) {
+                        android.util.Log.w("MainViewModel", "Calendar sync request denied", error)
+                    }
                 }
-                android.content.ContentResolver.requestSync(account, android.provider.CalendarContract.AUTHORITY, extras)
-            }
+            val state = _uiState.value
+            refreshEvents(calendars, state.selectedCalendarIds, state.selectedDay)
+            WidgetHelper.updateAllWidgets(context)
+        }
     }
-
     fun registerCalendarObserver() {
         val context = getApplication<Application>()
         if (observerRegistered || !repository.hasCalendarPermission(context)) return

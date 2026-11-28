@@ -261,7 +261,8 @@ fun ExpressCalApp(viewModel: MainViewModel) {
                             },
                             onToggleCalendar = { viewModel.toggleCalendarSelection(it) },
                             onSelectAll = { viewModel.selectAllCalendars() },
-                            onDeselectAll = { viewModel.deselectAllCalendars() }
+                            onDeselectAll = { viewModel.deselectAllCalendars() },
+                            onRefresh = viewModel::requestCalendarSync
                         )
                     }
                     NavigationTab.AGENDA -> {

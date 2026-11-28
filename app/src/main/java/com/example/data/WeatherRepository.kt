@@ -39,6 +39,21 @@ object WeatherRepository {
         preferences(context).edit().putBoolean("show_in_widgets", show).apply()
         WidgetHelper.updateAllWidgets(context)
     }
+    internal fun searchLocation(context: Context): String? {
+        selectedCity(context)?.let { return it }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        val prefs = preferences(context)
+        return prefs.getString("device_locality", null)?.takeIf { it.isNotBlank() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveLocality(context: Context, latitude: Double, longitude: Double): String {
+        if (!android.location.Geocoder.isPresent()) return ""
+        val address = runCatching {
+            android.location.Geocoder(context).getFromLocation(latitude, longitude, 1)?.firstOrNull()
+        }.getOrNull() ?: return ""
+        return address.locality ?: address.subAdminArea ?: address.adminArea.orEmpty()
+    }
     fun selectedCity(context: Context): String? = preferences(context).getString("selected_city", null)
 
     @Suppress("DEPRECATION")
@@ -87,7 +102,7 @@ object WeatherRepository {
                 outlook = prefs.getString("outlook", null)?.let { runCatching { parseOutlook(JSONObject(it)) }.getOrNull() })
         } else unavailable
         state.value = result
-        if (result == unavailable || !prefs.contains("outlook")) {
+        if (result == unavailable || !prefs.contains("outlook") || (city == null && !prefs.contains("device_locality"))) {
             if (city != null) {
                 val lat = prefs.getString("city_latitude", null)?.toDoubleOrNull()
                 val lon = prefs.getString("city_longitude", null)?.toDoubleOrNull()
@@ -143,9 +158,21 @@ object WeatherRepository {
                     val (condition, icon) = parseWmoCode(current.getInt("weathercode"))
                     val result = WeatherInfo(current.getDouble("temperature").roundToInt(), condition, icon, city,
                         outlook = parseOutlook(response))
+                    val prefs = preferences(context)
+                    val locality = if (city == null) {
+                        val area = "${(lat * 100).roundToInt()},${(lon * 100).roundToInt()}"
+                        val name = if (prefs.getString("device_locality_area", null) == area) {
+                            prefs.getString("device_locality", "").orEmpty()
+                        } else {
+                            resolveLocality(context, lat, lon)
+                        }
+                        area to name
+                    } else null
                     if (selectedCity(context) != city) return@launch
-                    preferences(context).edit().apply {
-                        if (city == null) {
+                    prefs.edit().apply {
+                        if (locality != null) {
+                            putString("device_locality_area", locality.first)
+                            putString("device_locality", locality.second)
                             putInt("latitude", java.lang.Float.floatToIntBits(lat.toFloat()))
                             putInt("longitude", java.lang.Float.floatToIntBits(lon.toFloat()))
                         }

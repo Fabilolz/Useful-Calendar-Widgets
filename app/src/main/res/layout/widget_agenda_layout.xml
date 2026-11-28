@@ -9,7 +9,7 @@
 <TextView android:id="@+id/widget_day_subtext" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="novembre" android:textSize="14sp" android:textColor="#96969F" android:includeFontPadding="false" android:layout_marginStart="7dp" android:layout_marginBottom="6dp"/>
 </LinearLayout>
 <TextView android:id="@+id/widget_month_below" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
-<TextView android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" android:importantForAccessibility="no"/>
+<TextView android:id="@+id/widget_agenda_spacer" android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" android:importantForAccessibility="no"/>
 <FrameLayout android:id="@+id/widget_event_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
 <ImageView android:id="@+id/widget_event_1_card_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_card_shape" android:contentDescription="@null"/>
 <LinearLayout android:id="@+id/widget_event_1_content" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:padding="10dp">

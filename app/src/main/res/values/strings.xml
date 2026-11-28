@@ -147,4 +147,6 @@
     <string name="weather_cancel">Cancel</string>
     <string name="widget_customize">CUSTOMIZE</string>
     <string name="calendars_synced">SYNCED · %1$d</string>
+    <string name="widget_weather_search">weather</string>
+    <string name="refresh_calendars">Sync calendars and refresh widgets</string>
 </resources>

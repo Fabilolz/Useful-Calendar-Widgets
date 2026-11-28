@@ -35,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -62,7 +63,8 @@ fun CalendarFilterScreen(
     onRequestPermission: () -> Unit,
     onToggleCalendar: (Long) -> Unit,
     onSelectAll: () -> Unit,
-    onDeselectAll: () -> Unit
+    onDeselectAll: () -> Unit,
+    onRefresh: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -73,14 +75,21 @@ fun CalendarFilterScreen(
     ) {
         item {
             Spacer(modifier = Modifier.height(12.dp))
-            Text(stringResource(R.string.calendars_synced, calendars.size), color = PrimaryExpressive, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(
-                text = stringResource(R.string.calendars),
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.calendars_synced, calendars.size), color = PrimaryExpressive, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(
+                        text = stringResource(R.string.calendars),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                IconButton(onClick = onRefresh, enabled = hasCalendarPermission) {
+                    Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.refresh_calendars))
+                }
+            }
             Text(
                 text = stringResource(R.string.calendars_intro),
                 style = MaterialTheme.typography.bodyMedium,

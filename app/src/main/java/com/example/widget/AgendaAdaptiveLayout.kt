@@ -55,10 +55,10 @@ internal object AgendaAdaptiveLayout {
                 cards.forEachIndexed { index, id -> views.setViewVisibility(id, if (index < count) View.VISIBLE else View.GONE) }
                 if (count >= 2) titles.take(count).forEach { views.setInt(it, "setMaxLines", 1) }
                 views.setViewVisibility(R.id.widget_more_events, View.GONE)
-                val temperatureSize = when (mode) { 0 -> if (maxCards == 2) 56f else 74f; 1 -> 50f; 2 -> 38f; else -> 28f }
+                val temperatureSize = when (mode) { 0 -> if (maxCards == 2) 59f else 77f; 1 -> 50f; 2 -> 38f; else -> 28f }
                 views.setTextViewTextSize(R.id.widget_empty_weather_temp, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(temperatureSize))
                 if (eventCount == 0) {
-                    val labelSize = metrics.responsiveTextDp(if (mode == 0) 16f else 13f)
+                    val labelSize = metrics.responsiveTextDp(if (mode == 0) 17f else 13f)
                     val rangeSize = metrics.responsiveTextDp(if (mode == 0) 13f else 11f)
                     views.setTextViewTextSize(R.id.widget_empty_weather_desc, TypedValue.COMPLEX_UNIT_DIP, labelSize)
                     views.setTextViewTextSize(R.id.widget_weather_low, TypedValue.COMPLEX_UNIT_DIP, rangeSize)
@@ -147,6 +147,40 @@ internal object AgendaAdaptiveLayout {
                     root.findViewById<View>(contents[0]).setPadding(cardPad, cardPad, cardPad, cardPad)
                     root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                }
+                if (singleEvent && mode == 0) {
+                    val content = root.findViewById<View>(contents[0])
+                    val heightLimit = height - density * 2
+                    val spare = heightLimit - root.measuredHeight
+                    if (spare > 0) {
+                        val title = root.findViewById<android.widget.TextView>(titles[0])
+                        val time = root.findViewById<android.widget.TextView>(R.id.widget_event_1_time)
+                        val titleSize = title.textSize / density
+                        val timeSize = time.textSize / density
+                        val growth = minOf(titleSize * .30f, spare / density / 3f)
+                        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, titleSize + growth)
+                        time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, timeSize + growth / 2f)
+                        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                        if (root.measuredHeight <= heightLimit) {
+                            views.setTextViewTextSize(titles[0], TypedValue.COMPLEX_UNIT_DIP, titleSize + growth)
+                            views.setTextViewTextSize(R.id.widget_event_1_time, TypedValue.COMPLEX_UNIT_DIP, timeSize + growth / 2f)
+                        } else {
+                            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, titleSize)
+                            time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, timeSize)
+                            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                        }
+                        if (root.measuredHeight > heightLimit) continue
+                        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                        val remaining = root.findViewById<View>(R.id.widget_agenda_spacer).measuredHeight
+                        val targetExtra = height * .36f - content.measuredHeight
+                        val extra = (minOf(remaining.toFloat(), targetExtra) / 2).toInt().coerceAtLeast(0)
+                        views.setViewPadding(contents[0], content.paddingLeft, content.paddingTop + extra,
+                            content.paddingRight, content.paddingBottom + extra)
+                        return views
+                    }
                 }
                 if (eventCount == 0) {
                     val temperature = root.findViewById<android.widget.TextView>(R.id.widget_empty_weather_temp)
