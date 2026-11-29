@@ -90,6 +90,13 @@ internal object AgendaAdaptiveLayout {
                         }
                     }
                 }
+                if (singleEvent && mode == 1) {
+                    views.setViewPadding(R.id.widget_content_root, inset, inset, inset, inset)
+                    val horizontal = (10 * density).toInt()
+                    val vertical = (6 * density).toInt()
+                    views.setViewPadding(contents[0], horizontal, vertical, horizontal, vertical)
+                    views.setTextViewTextSize(R.id.widget_day_number, TypedValue.COMPLEX_UNIT_DIP, 35f)
+                }
                 if (mode == 3) {
                     // Reclaim decoration and padding, retaining event title, location and time.
                     val cardPadding = (4 * density).toInt()
@@ -133,6 +140,8 @@ internal object AgendaAdaptiveLayout {
                 }
                 // This pair has a fixed height budget and a weighted spacer below the date.
                 if (referencePair && mode == 0) return views
+                if (singleEvent &&
+                    expandSingleEvent(views, root, width, height, density)) return views
                 root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 if (mode == 0 && count == 1 && root.measuredHeight > height - density * 2) {
@@ -147,40 +156,6 @@ internal object AgendaAdaptiveLayout {
                     root.findViewById<View>(contents[0]).setPadding(cardPad, cardPad, cardPad, cardPad)
                     root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                }
-                if (singleEvent && mode == 0) {
-                    val content = root.findViewById<View>(contents[0])
-                    val heightLimit = height - density * 2
-                    val spare = heightLimit - root.measuredHeight
-                    if (spare > 0) {
-                        val title = root.findViewById<android.widget.TextView>(titles[0])
-                        val time = root.findViewById<android.widget.TextView>(R.id.widget_event_1_time)
-                        val titleSize = title.textSize / density
-                        val timeSize = time.textSize / density
-                        val growth = minOf(titleSize * .30f, spare / density / 3f)
-                        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, titleSize + growth)
-                        time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, timeSize + growth / 2f)
-                        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                        if (root.measuredHeight <= heightLimit) {
-                            views.setTextViewTextSize(titles[0], TypedValue.COMPLEX_UNIT_DIP, titleSize + growth)
-                            views.setTextViewTextSize(R.id.widget_event_1_time, TypedValue.COMPLEX_UNIT_DIP, timeSize + growth / 2f)
-                        } else {
-                            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, titleSize)
-                            time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, timeSize)
-                            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                        }
-                        if (root.measuredHeight > heightLimit) continue
-                        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-                        val remaining = root.findViewById<View>(R.id.widget_agenda_spacer).measuredHeight
-                        val targetExtra = height * .36f - content.measuredHeight
-                        val extra = (minOf(remaining.toFloat(), targetExtra) / 2).toInt().coerceAtLeast(0)
-                        views.setViewPadding(contents[0], content.paddingLeft, content.paddingTop + extra,
-                            content.paddingRight, content.paddingBottom + extra)
-                        return views
-                    }
                 }
                 if (eventCount == 0) {
                     val temperature = root.findViewById<android.widget.TextView>(R.id.widget_empty_weather_temp)
@@ -231,5 +206,48 @@ internal object AgendaAdaptiveLayout {
             }
         }
         return fallback
+    }
+
+    private fun expandSingleEvent(
+        views: RemoteViews,
+        root: View,
+        width: Int,
+        height: Int,
+        density: Float
+    ): Boolean {
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        val spacer = root.findViewById<View>(R.id.widget_agenda_spacer)
+        val content = root.findViewById<View>(contents[0])
+        root.measure(widthSpec, heightSpec)
+
+        // A positive weighted spacer means every fixed row fits at the launcher's size.
+        val safetyInset = (2 * density).toInt()
+        val spare = spacer.measuredHeight - safetyInset
+        if (spare <= 0) return false
+
+        val title = root.findViewById<android.widget.TextView>(titles[0])
+        val time = root.findViewById<android.widget.TextView>(R.id.widget_event_1_time)
+        val titleSize = title.textSize / density
+        val timeSize = time.textSize / density
+        val growth = minOf(titleSize * .30f, spare / density / 3f)
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, titleSize + growth)
+        time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, timeSize + growth / 2f)
+        root.measure(widthSpec, heightSpec)
+        if (spacer.measuredHeight >= safetyInset) {
+            views.setTextViewTextSize(titles[0], TypedValue.COMPLEX_UNIT_DIP, titleSize + growth)
+            views.setTextViewTextSize(R.id.widget_event_1_time, TypedValue.COMPLEX_UNIT_DIP, timeSize + growth / 2f)
+        } else {
+            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, titleSize)
+            time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, timeSize)
+            root.measure(widthSpec, heightSpec)
+        }
+
+        val remaining = spacer.measuredHeight - safetyInset
+        val targetExtra = height * .36f - content.measuredHeight
+        val extra = (minOf(remaining.toFloat(), targetExtra) / 2).toInt().coerceAtLeast(0)
+        views.setViewPadding(contents[0], content.paddingLeft, content.paddingTop + extra,
+            content.paddingRight, content.paddingBottom + extra)
+        return true
     }
 }
