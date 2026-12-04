@@ -162,8 +162,8 @@ fun AgendaScreen(
                 contentKey = { it.day.timeInMillis },
                 transitionSpec = {
                     val direction = if (targetState.day.after(initialState.day)) 1 else -1
-                    slideInHorizontally(tween(150)) { it * direction } togetherWith
-                        slideOutHorizontally(tween(150)) { -it * direction }
+                    slideInHorizontally(tween(75)) { it * direction } togetherWith
+                        slideOutHorizontally(tween(75)) { -it * direction }
                 },
                 label = "agenda_day"
             ) { page ->
