@@ -163,13 +163,14 @@ fun WidgetGalleryScreen(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(stringResource(R.string.widget_customize), color = PrimaryExpressive, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(
+            text = stringResource(R.string.widget_customize),
+            style = MaterialTheme.typography.labelSmall,
+            color = PrimaryExpressive
+        )
         Text(
             text = "Widget",
-            fontSize = 38.sp,
             style = MaterialTheme.typography.headlineMedium,
-            fontFamily = PlusJakartaSans,
-            fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(12.dp))

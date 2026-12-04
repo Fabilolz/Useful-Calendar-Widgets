@@ -97,7 +97,7 @@ fun AgendaScreen(
         val window = (view.context as? android.app.Activity)?.window
         val previous = window?.attributes?.preferredRefreshRate ?: 0f
         val preferred = view.display?.supportedModes?.map { it.refreshRate }
-            ?.filter { it <= 121f }?.maxOrNull()
+            ?.filter { it <= 241f }?.maxOrNull()
         if (window != null && preferred != null) {
             window.attributes = window.attributes.apply { preferredRefreshRate = preferred }
         }
@@ -156,20 +156,43 @@ fun AgendaScreen(
     }) {
         Column(Modifier.fillMaxSize()) {
             AgendaNavigation(selectedDay, navigateDay) { onDayChange(Calendar.getInstance()) }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(stringResource(R.string.search_events), fontFamily = PlusJakartaSans) },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("search_events_input"),
+                    shape = RoundedCornerShape(50),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = Color.Transparent)
+                )
+
+                IconButton(onClick = { showDatePicker = true },
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.select_date), tint = PrimaryExpressive)
+                }
+            }
             AnimatedContent(
                 modifier = Modifier.weight(1f),
                 targetState = AgendaPage(selectedDay, events),
-                contentKey = { it.day.timeInMillis },
+                contentKey = { it.day.get(Calendar.YEAR) to it.day.get(Calendar.DAY_OF_YEAR) },
                 transitionSpec = {
                     val direction = if (targetState.day.after(initialState.day)) 1 else -1
-                    slideInHorizontally(tween(75)) { it * direction } togetherWith
-                        slideOutHorizontally(tween(75)) { -it * direction }
+                    slideInHorizontally(tween(200)) { it * direction } togetherWith
+                        slideOutHorizontally(tween(200)) { -it * direction }
                 },
                 label = "agenda_day"
             ) { page ->
-                AgendaDay(page.events, page.day, highlightedEventId, searchQuery,
-                    onSearchChange = { searchQuery = it }, onPickDate = { showDatePicker = true },
-                    onEventClick = onEventClick)
+                AgendaDay(page.events, highlightedEventId, searchQuery, onEventClick)
             }
         }
 
@@ -191,37 +214,32 @@ fun AgendaScreen(
 
 @Composable
 private fun AgendaNavigation(selectedDay: Calendar, navigateDay: (Int) -> Unit, goToToday: () -> Unit) {
-    val isToday = remember(selectedDay) {
-        val today = Calendar.getInstance()
-        today.get(Calendar.DAY_OF_YEAR) == selectedDay.get(Calendar.DAY_OF_YEAR) &&
-                today.get(Calendar.YEAR) == selectedDay.get(Calendar.YEAR)
-    }
-
-    Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp)) {
         Text(
-            text = (if (isToday) stringResource(R.string.today) + " · " else "") +
-                SimpleDateFormat("EEEE", Locale.getDefault()).format(selectedDay.time),
-            modifier = Modifier.weight(1f),
+            text = SimpleDateFormat("EEEE", Locale.getDefault()).format(selectedDay.time),
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = PrimaryExpressive,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
+            color = PrimaryExpressive
         )
-        if (!isToday) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = SimpleDateFormat("d MMMM", Locale.getDefault()).format(selectedDay.time),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onBackground
+            )
             TextButton(onClick = goToToday) {
-                Text(stringResource(R.string.today), fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.today), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
-        }
-        IconButton(onClick = { navigateDay(-1) }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous_day))
-        }
-        IconButton(onClick = { navigateDay(1) }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.next_day))
+            IconButton(onClick = { navigateDay(-1) }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous_day))
+            }
+            IconButton(onClick = { navigateDay(1) }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.next_day))
+            }
         }
     }
 }
@@ -231,11 +249,8 @@ private data class AgendaPage(val day: Calendar, val events: List<CalendarEvent>
 @Composable
 private fun AgendaDay(
     events: List<CalendarEvent>,
-    selectedDay: Calendar,
     highlightedEventId: Long?,
     searchQuery: String,
-    onSearchChange: (String) -> Unit,
-    onPickDate: () -> Unit,
     onEventClick: (CalendarEvent) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -251,8 +266,7 @@ private fun AgendaDay(
         if (highlightedEventId != null && highlightedEventId > 0) {
             val targetIndex = filteredEvents.indexOfFirst { it.id == highlightedEventId }
             if (targetIndex >= 0) {
-                // Header takes index 0, search takes index 0 inside items or +1 item offset
-                listState.animateScrollToItem(targetIndex + 1)
+                listState.animateScrollToItem(targetIndex)
             }
         }
     }
@@ -265,46 +279,6 @@ private fun AgendaDay(
             .padding(bottom = 72.dp)
             .testTag("agenda_screen")
     ) {
-        item {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = SimpleDateFormat("d MMMM", Locale.getDefault()).format(selectedDay.time),
-                modifier = Modifier.fillMaxWidth(),
-                fontSize = 36.sp,
-                lineHeight = 42.sp,
-                fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Search field
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text(stringResource(R.string.search_events), fontFamily = PlusJakartaSans) },
-                leadingIcon = {
-                    Icon(imageVector = Icons.Default.Search, contentDescription = null)
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("search_events_input"),
-                shape = RoundedCornerShape(50),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = Color.Transparent)
-            )
-
-                IconButton(onClick = onPickDate,
-                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) {
-                    Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.select_date), tint = PrimaryExpressive)
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
         if (filteredEvents.isEmpty()) {
             item {
                 Box(

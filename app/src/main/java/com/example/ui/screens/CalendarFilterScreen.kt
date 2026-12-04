@@ -76,16 +76,12 @@ fun CalendarFilterScreen(
         item {
             Spacer(modifier = Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.calendars_synced, calendars.size), color = PrimaryExpressive, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(
-                        text = stringResource(R.string.calendars),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.calendars),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
                 IconButton(onClick = onRefresh, enabled = hasCalendarPermission) {
                     Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.refresh_calendars))
                 }
