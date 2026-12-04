@@ -98,7 +98,7 @@ object WidgetRenderer {
         views.setViewVisibility(R.id.widget_empty_weather_symbol, View.GONE)
         views.setViewVisibility(R.id.widget_more_events, View.GONE)
 
-        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context)
+        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context, "agenda")
         views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
         val locale = Locale.getDefault()
@@ -121,7 +121,11 @@ object WidgetRenderer {
         views.setTextViewTextSize(R.id.widget_day_subtext, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(16f))
 
         val dateClick = agendaAction(context, calendarDateIntent(day.timeInMillis))
+        views.setOnClickPendingIntent(R.id.widget_day_name, dateClick)
+        views.setOnClickPendingIntent(R.id.widget_date_row, dateClick)
         views.setOnClickPendingIntent(R.id.widget_day_number, dateClick)
+        views.setOnClickPendingIntent(R.id.widget_day_subtext, dateClick)
+        views.setOnClickPendingIntent(R.id.widget_month_below, dateClick)
         views.setOnClickPendingIntent(R.id.widget_compact_date, dateClick)
         val weatherClick = weatherAction(context)
         views.setOnClickPendingIntent(R.id.widget_header_weather, weatherClick)
@@ -401,7 +405,7 @@ object WidgetRenderer {
         }
         views.setOnClickPendingIntent(R.id.widget_glance_date_bubble,
             agendaAction(context, calendarDateIntent(day.timeInMillis)))
-        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context)
+        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context, "agenda")
         views.setOnClickPendingIntent(R.id.widget_glance_root, pendingIntent)
 
         val locale = Locale.getDefault()
@@ -450,10 +454,11 @@ object WidgetRenderer {
         views.setViewVisibility(R.id.widget_glance_title, View.VISIBLE)
         views.setViewVisibility(R.id.widget_glance_time, View.VISIBLE)
 
-        views.setOnClickPendingIntent(
-            R.id.widget_glance_root,
-            eventAction(context, currentOrNext)
-        )
+        val eventClick = eventAction(context, currentOrNext)
+        views.setOnClickPendingIntent(R.id.widget_glance_title, eventClick)
+        views.setOnClickPendingIntent(R.id.widget_glance_time, eventClick)
+        views.setOnClickPendingIntent(R.id.widget_glance_label, eventClick)
+        views.setOnClickPendingIntent(R.id.widget_glance_badge_container, eventClick)
 
         val isHappening = currentOrNext.isHappeningNow(now)
         val labelText = if (isHappening) {
@@ -507,7 +512,7 @@ object WidgetRenderer {
         applyCommonBackground(views, palette)
         applyAgendaInset(views, R.id.widget_week_content_root, metrics)
 
-        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context)
+        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context, "agenda")
         views.setOnClickPendingIntent(R.id.widget_week_root, pendingIntent)
 
         val locale = Locale.getDefault()
@@ -726,7 +731,7 @@ object WidgetRenderer {
         applyCommonBackground(views, palette)
         applyAgendaInset(views, R.id.widget_month_content_root, metrics)
 
-        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context)
+        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context, "agenda")
         views.setOnClickPendingIntent(R.id.widget_month_root, pendingIntent)
 
         val locale = Locale.getDefault()
@@ -949,7 +954,7 @@ object WidgetRenderer {
         applyCommonBackground(views, palette)
         applyAgendaInset(views, R.id.widget_split_content_root, metrics)
 
-        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context)
+        val pendingIntent = WidgetHelper.getLaunchAppPendingIntent(context, "agenda")
         views.setOnClickPendingIntent(R.id.widget_split_root, pendingIntent)
 
         val locale = Locale.getDefault()
@@ -963,7 +968,7 @@ object WidgetRenderer {
         views.setTextViewTextSize(R.id.widget_split_day, TypedValue.COMPLEX_UNIT_DIP, minOf(metrics.responsiveTextDp(36f), 42f, metrics.box.heightDp * .23f))
         views.setTextViewTextSize(R.id.widget_split_month, TypedValue.COMPLEX_UNIT_DIP, metrics.responsiveTextDp(14f))
 
-        views.setOnClickPendingIntent(R.id.widget_split_day, agendaAction(context, calendarDateIntent(day.timeInMillis)))
+        views.setOnClickPendingIntent(R.id.widget_split_date_header, agendaAction(context, calendarDateIntent(day.timeInMillis)))
         views.setViewVisibility(R.id.widget_header_weather, View.GONE)
         if (WeatherRepository.showInWidgets(context)) {
             bindInlineWeather(context, views, palette, metrics, temperatureSize = 24f)

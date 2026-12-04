@@ -143,20 +143,20 @@ fun ExpressCalApp(viewModel: MainViewModel) {
                 modifier = Modifier.testTag("main_navigation_bar")
             ) {
                 NavigationBarItem(
-                    selected = uiState.currentTab == NavigationTab.WIDGETS,
-                    onClick = { viewModel.setTab(NavigationTab.WIDGETS) },
+                    selected = uiState.currentTab == NavigationTab.AGENDA,
+                    onClick = { viewModel.setTab(NavigationTab.AGENDA) },
                     icon = {
                         Icon(
-                            imageVector = if (uiState.currentTab == NavigationTab.WIDGETS) Icons.Filled.Widgets else Icons.Outlined.Widgets,
-                            contentDescription = "Widget",
+                            imageVector = if (uiState.currentTab == NavigationTab.AGENDA) Icons.Filled.Schedule else Icons.Outlined.Schedule,
+                            contentDescription = "Agenda",
                             modifier = Modifier.size(24.dp)
                         )
                     },
                     label = {
                         Text(
-                            text = "Widget",
+                            text = "Agenda",
                             fontFamily = PlusJakartaSans,
-                            fontWeight = if (uiState.currentTab == NavigationTab.WIDGETS) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (uiState.currentTab == NavigationTab.AGENDA) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 12.sp
                         )
                     },
@@ -165,9 +165,8 @@ fun ExpressCalApp(viewModel: MainViewModel) {
                         selectedTextColor = PrimaryExpressive,
                         indicatorColor = PrimaryExpressive.copy(alpha = 0.15f)
                     ),
-                    modifier = Modifier.testTag("nav_item_widgets")
+                    modifier = Modifier.testTag("nav_item_agenda")
                 )
-
                 NavigationBarItem(
                     selected = uiState.currentTab == NavigationTab.CALENDARS,
                     onClick = { viewModel.setTab(NavigationTab.CALENDARS) },
@@ -193,22 +192,21 @@ fun ExpressCalApp(viewModel: MainViewModel) {
                     ),
                     modifier = Modifier.testTag("nav_item_calendars")
                 )
-
                 NavigationBarItem(
-                    selected = uiState.currentTab == NavigationTab.AGENDA,
-                    onClick = { viewModel.setTab(NavigationTab.AGENDA) },
+                    selected = uiState.currentTab == NavigationTab.WIDGETS,
+                    onClick = { viewModel.setTab(NavigationTab.WIDGETS) },
                     icon = {
                         Icon(
-                            imageVector = if (uiState.currentTab == NavigationTab.AGENDA) Icons.Filled.Schedule else Icons.Outlined.Schedule,
-                            contentDescription = "Agenda",
+                            imageVector = if (uiState.currentTab == NavigationTab.WIDGETS) Icons.Filled.Widgets else Icons.Outlined.Widgets,
+                            contentDescription = "Widget",
                             modifier = Modifier.size(24.dp)
                         )
                     },
                     label = {
                         Text(
-                            text = "Agenda",
+                            text = "Widget",
                             fontFamily = PlusJakartaSans,
-                            fontWeight = if (uiState.currentTab == NavigationTab.AGENDA) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (uiState.currentTab == NavigationTab.WIDGETS) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 12.sp
                         )
                     },
@@ -217,7 +215,7 @@ fun ExpressCalApp(viewModel: MainViewModel) {
                         selectedTextColor = PrimaryExpressive,
                         indicatorColor = PrimaryExpressive.copy(alpha = 0.15f)
                     ),
-                    modifier = Modifier.testTag("nav_item_agenda")
+                    modifier = Modifier.testTag("nav_item_widgets")
                 )
             }
         }

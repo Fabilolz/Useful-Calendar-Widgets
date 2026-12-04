@@ -7,12 +7,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,14 +55,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -84,34 +92,27 @@ fun AgendaScreen(
     onEventClick: (CalendarEvent) -> Unit,
     onAddNewEvent: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var showDatePicker by remember { mutableStateOf(false) }
-
-    val listState = rememberLazyListState()
-    val isToday = remember(selectedDay) {
-        val today = Calendar.getInstance()
-        today.get(Calendar.DAY_OF_YEAR) == selectedDay.get(Calendar.DAY_OF_YEAR) &&
-                today.get(Calendar.YEAR) == selectedDay.get(Calendar.YEAR)
-    }
-
-    val filteredEvents = remember(events, searchQuery) {
-        if (searchQuery.isBlank()) events else events.filter { event ->
-            event.title.contains(searchQuery, ignoreCase = true) ||
-                event.location?.contains(searchQuery, ignoreCase = true) == true
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? android.app.Activity)?.window
+        val previous = window?.attributes?.preferredRefreshRate ?: 0f
+        val preferred = view.display?.supportedModes?.map { it.refreshRate }
+            ?.filter { it <= 121f }?.maxOrNull()
+        if (window != null && preferred != null) {
+            window.attributes = window.attributes.apply { preferredRefreshRate = preferred }
         }
-    }
-
-    // Scroll to & highlight specific event when deep-linked from widget
-    LaunchedEffect(highlightedEventId, filteredEvents) {
-        if (highlightedEventId != null && highlightedEventId > 0) {
-            val targetIndex = filteredEvents.indexOfFirst { it.id == highlightedEventId }
-            if (targetIndex >= 0) {
-                // Header takes index 0, search takes index 0 inside items or +1 item offset
-                listState.animateScrollToItem(targetIndex + 1)
+        onDispose {
+            if (window != null && preferred != null) {
+                window.attributes = window.attributes.apply { preferredRefreshRate = previous }
             }
         }
     }
+    var searchQuery by remember { mutableStateOf("") }
+    var showDatePicker by remember { mutableStateOf(false) }
 
+    val navigateDay by rememberUpdatedState<(Int) -> Unit> { offset ->
+        onDayChange((selectedDay.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, offset) })
+    }
     // Material 3 Date Picker Dialog
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -142,159 +143,33 @@ fun AgendaScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 72.dp)
-                .testTag("agenda_screen")
-        ) {
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Date Navigation Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = (if (isToday) stringResource(R.string.today) + " · " else "") +
-                            SimpleDateFormat("EEEE", Locale.getDefault()).format(selectedDay.time),
-                        modifier = Modifier.weight(1f),
-                        color = PrimaryExpressive,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = {
-                                val prev = selectedDay.clone() as Calendar
-                                prev.add(Calendar.DAY_OF_MONTH, -1)
-                                onDayChange(prev)
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.previous_day)
-                            )
-                        }
-
-                        if (!isToday) {
-                            TextButton(
-                                onClick = { onDayChange(Calendar.getInstance()) }
-                            ) {
-                                Text(stringResource(R.string.today), fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        IconButton(
-                            onClick = {
-                                val next = selectedDay.clone() as Calendar
-                                next.add(Calendar.DAY_OF_MONTH, 1)
-                                onDayChange(next)
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = stringResource(R.string.next_day)
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    text = SimpleDateFormat("d MMMM", Locale.getDefault()).format(selectedDay.time),
-                    modifier = Modifier.fillMaxWidth(),
-                    fontSize = 36.sp,
-                    lineHeight = 42.sp,
-                    fontFamily = PlusJakartaSans,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Search field
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.search_events), fontFamily = PlusJakartaSans) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.Search, contentDescription = null)
-                    },
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("search_events_input"),
-                    shape = RoundedCornerShape(50),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = Color.Transparent)
-                )
-
-                    IconButton(onClick = { showDatePicker = true },
-                        modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.select_date), tint = PrimaryExpressive)
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
+    Box(modifier = Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
+        var distance = 0f
+        val threshold = 48.dp.toPx()
+        detectHorizontalDragGestures(
+            onDragStart = { distance = 0f },
+            onDragEnd = {
+                if (distance <= -threshold) navigateDay(1)
+                else if (distance >= threshold) navigateDay(-1)
             }
-
-            if (filteredEvents.isEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 40.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Default.EventNote,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.size(56.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = if (searchQuery.isBlank()) stringResource(R.string.no_events_day) else stringResource(R.string.no_matching_events),
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 15.sp
-                            )
-                            Text(
-                                text = stringResource(R.string.add_event_hint),
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(filteredEvents, key = { it.id }) { event ->
-                    val isHighlighted = event.id == highlightedEventId
-                    AnimatedContent(
-                        targetState = event,
-                        transitionSpec = {
-                            fadeIn(tween(250)) + slideInVertically { 20 } togetherWith fadeOut(tween(200)) + slideOutVertically { -20 }
-                        },
-                        label = "event_item_anim"
-                    ) { ev ->
-                        EventTimelineCard(
-                            event = ev,
-                            isHighlighted = isHighlighted,
-                            onClick = { onEventClick(ev) }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
+        ) { _, delta -> distance += delta }
+    }) {
+        Column(Modifier.fillMaxSize()) {
+            AgendaNavigation(selectedDay, navigateDay) { onDayChange(Calendar.getInstance()) }
+            AnimatedContent(
+                modifier = Modifier.weight(1f),
+                targetState = AgendaPage(selectedDay, events),
+                contentKey = { it.day.timeInMillis },
+                transitionSpec = {
+                    val direction = if (targetState.day.after(initialState.day)) 1 else -1
+                    slideInHorizontally(tween(230)) { it * direction } togetherWith
+                        slideOutHorizontally(tween(230)) { -it * direction }
+                },
+                label = "agenda_day"
+            ) { page ->
+                AgendaDay(page.events, page.day, highlightedEventId, searchQuery,
+                    onSearchChange = { searchQuery = it }, onPickDate = { showDatePicker = true },
+                    onEventClick = onEventClick)
             }
         }
 
@@ -310,6 +185,177 @@ fun AgendaScreen(
                 .testTag("add_event_fab")
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.add_event))
+        }
+    }
+}
+
+@Composable
+private fun AgendaNavigation(selectedDay: Calendar, navigateDay: (Int) -> Unit, goToToday: () -> Unit) {
+    val isToday = remember(selectedDay) {
+        val today = Calendar.getInstance()
+        today.get(Calendar.DAY_OF_YEAR) == selectedDay.get(Calendar.DAY_OF_YEAR) &&
+                today.get(Calendar.YEAR) == selectedDay.get(Calendar.YEAR)
+    }
+
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = (if (isToday) stringResource(R.string.today) + " · " else "") +
+                SimpleDateFormat("EEEE", Locale.getDefault()).format(selectedDay.time),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = PrimaryExpressive,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+        if (!isToday) {
+            TextButton(onClick = goToToday) {
+                Text(stringResource(R.string.today), fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+            }
+        }
+        IconButton(onClick = { navigateDay(-1) }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous_day))
+        }
+        IconButton(onClick = { navigateDay(1) }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.next_day))
+        }
+    }
+}
+
+private data class AgendaPage(val day: Calendar, val events: List<CalendarEvent>)
+
+@Composable
+private fun AgendaDay(
+    events: List<CalendarEvent>,
+    selectedDay: Calendar,
+    highlightedEventId: Long?,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    onPickDate: () -> Unit,
+    onEventClick: (CalendarEvent) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val filteredEvents = remember(events, searchQuery) {
+        if (searchQuery.isBlank()) events else events.filter { event ->
+            event.title.contains(searchQuery, ignoreCase = true) ||
+                event.location?.contains(searchQuery, ignoreCase = true) == true
+        }
+    }
+
+    // Scroll to & highlight specific event when deep-linked from widget
+    LaunchedEffect(highlightedEventId, filteredEvents) {
+        if (highlightedEventId != null && highlightedEventId > 0) {
+            val targetIndex = filteredEvents.indexOfFirst { it.id == highlightedEventId }
+            if (targetIndex >= 0) {
+                // Header takes index 0, search takes index 0 inside items or +1 item offset
+                listState.animateScrollToItem(targetIndex + 1)
+            }
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 72.dp)
+            .testTag("agenda_screen")
+    ) {
+        item {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = SimpleDateFormat("d MMMM", Locale.getDefault()).format(selectedDay.time),
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 36.sp,
+                lineHeight = 42.sp,
+                fontFamily = PlusJakartaSans,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Search field
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                placeholder = { Text(stringResource(R.string.search_events), fontFamily = PlusJakartaSans) },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Default.Search, contentDescription = null)
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("search_events_input"),
+                shape = RoundedCornerShape(50),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = Color.Transparent)
+            )
+
+                IconButton(onClick = onPickDate,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.select_date), tint = PrimaryExpressive)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        if (filteredEvents.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.EventNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = if (searchQuery.isBlank()) stringResource(R.string.no_events_day) else stringResource(R.string.no_matching_events),
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = stringResource(R.string.add_event_hint),
+                            fontFamily = PlusJakartaSans,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            items(filteredEvents, key = { it.id }) { event ->
+                val isHighlighted = event.id == highlightedEventId
+                AnimatedContent(
+                    targetState = event,
+                    transitionSpec = {
+                        fadeIn(tween(250)) + slideInVertically { 20 } togetherWith fadeOut(tween(200)) + slideOutVertically { -20 }
+                    },
+                    label = "event_item_anim"
+                ) { ev ->
+                    EventTimelineCard(
+                        event = ev,
+                        isHighlighted = isHighlighted,
+                        onClick = { onEventClick(ev) }
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
         }
     }
 }

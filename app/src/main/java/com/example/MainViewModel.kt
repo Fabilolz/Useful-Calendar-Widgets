@@ -27,7 +27,7 @@ data class MainUiState(
     val selectedEventForDetail: CalendarEvent? = null,
     val highlightedEventId: Long? = null,
     val isAddEventSheetVisible: Boolean = false,
-    val currentTab: NavigationTab = NavigationTab.WIDGETS
+    val currentTab: NavigationTab = NavigationTab.AGENDA
 )
 
 enum class NavigationTab {
